@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>跨图检索 · 视觉检索工作台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/" aria-label="跨图检索首页"><span class="brand-mark">↗</span><span>跨图检索<small>VISUAL RETRIEVAL WORKSPACE</small></span></a>
+    <div class="header-right"><span class="local-badge">本地模型推理</span><button id="model-status" class="status-badge" title="点击重新检测模型连接"><i></i><span>正在连接模型</span></button></div>
+  </header>
+
+  <main>
+    <div class="page-heading"><div><div class="eyebrow">EXAMPLE → CATEGORY → LOCATION</div><h1>用样例，找到同类目标。</h1><p>圈出你要找的物体，添加需要排除的样例，在新图片中定位同类目标。</p></div><div class="flow"><span><b>01</b> 框选样例</span><span>→</span><span><b>02</b> 添加待检索图</span><span>→</span><span><b>03</b> 检索与导出</span></div></div>
+
+    <div class="workspace">
+      <aside class="panel sample-panel">
+        <div class="panel-heading"><h2><span class="step">01</span> 样例库</h2><span id="source-count" class="count">0 张图片</span></div>
+        <label class="upload-zone" id="source-drop"><input id="source-upload" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple><span class="upload-symbol">＋</span><strong>添加样例图片</strong><small>点击或拖入，可多选 · 每张 ≤ 20 MB</small></label>
+        <div id="source-list" class="source-list" aria-label="样例图片列表"></div>
+        <div class="section-label">框选类型 <span>在中间图片上拖动框选</span></div>
+        <div class="kind-switch" role="group" aria-label="框选类型"><button id="positive-tool" class="selected" aria-pressed="true"><span class="dot positive"></span> 正样例 <kbd>1</kbd></button><button id="negative-tool" aria-pressed="false"><span class="dot negative"></span> 负样例 <kbd>2</kbd></button></div>
+        <label class="field-label" for="category">类别名称</label><input id="category" type="text" maxlength="80" value="目标" placeholder="例如：安全帽、螺栓"><p class="field-hint">同名正样例归为一类；负样例用于排除易混淆物体。</p>
+        <div class="section-label">已选样例 <span id="example-count">正 0 / 负 0</span></div>
+        <div id="example-list" class="example-list"><div class="quiet-empty">还没有样例<br><span>添加图片后，拖动框选一个目标</span></div></div>
+        <p class="panel-footnote">支持跨多张图片选取正负样例，共最多 24 个。按 Esc 取消当前选框。</p>
+      </aside>
+
+      <section class="panel work-panel">
+        <div class="work-toolbar"><div class="tabs" role="group" aria-label="工作区视图"><button id="sample-view" class="active" aria-pressed="true">样例标注</button><button id="result-view" aria-pressed="false">检索结果 <span id="result-count">0</span></button></div><span id="image-size" class="image-size">原图坐标</span></div>
+        <div id="canvas-stage" class="canvas-stage">
+          <div id="canvas-empty" class="canvas-empty"><div class="empty-graphic"><span></span><i></i><b>＋</b></div><h3>从一个样例开始</h3><p>上传图片，圈出目标。<br>模型会根据你的正负样例，在新图片里寻找同类。</p><label class="text-button" for="source-upload">添加第一张样例图片 ↗</label></div>
+          <canvas id="image-canvas" hidden aria-label="图片框选与检测结果画布"></canvas>
+          <div id="image-loading" class="image-loading" hidden>正在载入图片…</div>
+          <span id="canvas-mode" class="canvas-mode" hidden>正样例 · 拖动框选</span>
+        </div>
+        <div class="canvas-footer"><span id="image-name">尚未选择图片</span><span id="pointer-position">坐标原点：左上角</span></div>
+        <div id="selection-readout" class="selection-readout" aria-live="polite">框选后显示原图坐标 [x1, y1, x2, y2]</div>
+        <div class="detail-heading"><h3 id="detail-title">使用提示</h3><button id="export-image" class="text-button" disabled>下载标注图片 ↗</button></div>
+        <div id="detection-list" class="detection-list"><div class="tips"><span><b>＋</b> 正样例：想要寻找的类别</span><span><b>−</b> 负样例：需要排除的相似物体</span><p>选框尽量贴合目标，减少背景。不同角度、尺度的正样例有助于模型理解类别。</p></div></div>
+        <details id="raw-details" hidden><summary>查看模型原始输出</summary><pre id="raw-output"></pre></details>
+      </section>
+
+      <aside class="panel search-panel">
+        <div class="panel-heading"><h2><span class="step">02</span> 待检索图片</h2><span id="target-count" class="count">0 / 50</span></div>
+        <label class="upload-zone compact" id="target-drop"><input id="target-upload" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple><span class="upload-symbol">＋</span><strong>添加待检索图片</strong><small>支持多图批量检索</small></label>
+        <div id="target-list" class="target-list"><div class="quiet-empty">待检索队列为空</div></div>
+        <div class="search-settings"><label class="field-label" for="instruction">补充检索要求 <span>可选</span></label><textarea id="instruction" rows="3" maxlength="2000" placeholder="例如：只检索佩戴在头部的安全帽，排除手持的安全帽。"></textarea><div class="threshold-heading"><label class="field-label" for="threshold">最低匹配评分</label><output id="threshold-value" for="threshold">0.25</output></div><input id="threshold" type="range" min="0" max="1" step="0.05" value="0.25"><p class="field-hint">评分由模型自评，仅用于筛选，不代表经过校准的概率。</p></div>
+        <div class="search-actions"><button id="search-button" class="primary-button" disabled>开始跨图检索 <span>↗</span></button><button id="cancel-button" class="cancel-button" hidden>停止检索</button><div class="progress-track" id="progress-track" hidden><div id="progress-bar"></div></div><p id="progress-text" role="status" aria-live="polite">至少添加 1 个正样例和 1 张待检索图片</p><button id="export-json" class="secondary-button" disabled>↓ 导出坐标 JSON</button></div>
+      </aside>
+    </div>
+    <footer class="page-footer"><span>坐标基于方向校正后的原图 · 左上角为 (0, 0)</span><span>生成式视觉模型可能漏检或误检，请复核结果</span></footer>
+  </main>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
