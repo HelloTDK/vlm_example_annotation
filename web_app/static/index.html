@@ -10,50 +10,104 @@
 <body>
   <header class="app-header">
     <a class="brand" href="/" aria-label="跨图检索首页"><span class="brand-mark">↗</span><span>跨图检索<small>VISUAL RETRIEVAL WORKSPACE</small></span></a>
-    <div class="header-right"><span class="local-badge">本地模型推理</span><button id="model-status" class="status-badge" title="点击重新检测模型连接"><i></i><span>正在连接模型</span></button></div>
+    <div class="header-right"><button id="model-settings-open" class="text-button" aria-haspopup="dialog">模型设置</button><button id="model-status" class="status-badge" title="点击重新检测模型连接"><i></i><span>正在连接模型</span></button></div>
   </header>
 
   <main>
     <div class="page-heading"><div><div class="eyebrow">EXAMPLE → CATEGORY → LOCATION</div><h1>用样例，找到同类目标。</h1><p>圈出你要找的物体，添加需要排除的样例，在新图片中定位同类目标。</p></div><div class="flow"><span><b>01</b> 框选样例</span><span>→</span><span><b>02</b> 添加待检索图</span><span>→</span><span><b>03</b> 检索与导出</span></div></div>
 
+    <div class="scene-bar">
+      <button id="scene-open" class="scene-current" aria-haspopup="dialog"><span class="folder-icon" aria-hidden="true">📁</span><span>当前场景 / <strong id="scene-name">默认场景</strong></span><span>选择目录 ›</span></button>
+      <p>样例与待检索图片按场景保存；每场景样例最多 30 张，待检索图片不限张数。</p>
+    </div>
     <div class="workspace">
       <aside class="panel sample-panel">
         <div class="panel-heading"><h2><span class="step">01</span> 样例库</h2><span id="source-count" class="count">0 张图片</span></div>
         <label class="upload-zone" id="source-drop"><input id="source-upload" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple><span class="upload-symbol">＋</span><strong>添加样例图片</strong><small>点击或拖入，可多选 · 每张 ≤ 20 MB</small></label>
+        <button id="source-history" class="history-button">从当前场景选择样例 · 最多 30 张</button>
         <div id="source-list" class="source-list" aria-label="样例图片列表"></div>
-        <div class="section-label">框选类型 <span>在中间图片上拖动框选</span></div>
+        <div class="section-label">框选类型 <span>选中标注时可修改其正负角色</span></div>
         <div class="kind-switch" role="group" aria-label="框选类型"><button id="positive-tool" class="selected" aria-pressed="true"><span class="dot positive"></span> 正样例 <kbd>1</kbd></button><button id="negative-tool" aria-pressed="false"><span class="dot negative"></span> 负样例 <kbd>2</kbd></button></div>
-        <label class="field-label" for="category">类别名称</label><input id="category" type="text" maxlength="80" value="目标" placeholder="例如：安全帽、螺栓"><p class="field-hint">同名正样例归为一类；负样例用于排除易混淆物体。</p>
+        <label class="field-label" for="category">类别名称</label><input id="category" type="text" maxlength="80" value="目标" placeholder="例如：安全帽、螺栓"><p class="field-hint">同名正例归为一类；负例名称仅为备注。正负外观冲突时优先排除，无法区分时不输出。</p>
         <div class="section-label">已选样例 <span id="example-count">正 0 / 负 0</span></div>
         <div id="example-list" class="example-list"><div class="quiet-empty">还没有样例<br><span>添加图片后，拖动框选一个目标</span></div></div>
-        <p class="panel-footnote">支持跨多张图片选取正负样例，共最多 24 个。按 Esc 取消当前选框。</p>
+        <p class="panel-footnote">共最多 24 个样例。点击框可编辑，Del 删除；Esc 撤销拖动或取消选中，Shift 拖动可在已有框内新建。</p>
       </aside>
 
       <section class="panel work-panel">
         <div class="work-toolbar"><div class="tabs" role="group" aria-label="工作区视图"><button id="sample-view" class="active" aria-pressed="true">样例标注</button><button id="result-view" aria-pressed="false">检索结果 <span id="result-count">0</span></button></div><span id="image-size" class="image-size">原图坐标</span></div>
         <div id="canvas-stage" class="canvas-stage">
           <div id="canvas-empty" class="canvas-empty"><div class="empty-graphic"><span></span><i></i><b>＋</b></div><h3>从一个样例开始</h3><p>上传图片，圈出目标。<br>模型会根据你的正负样例，在新图片里寻找同类。</p><label class="text-button" for="source-upload">添加第一张样例图片 ↗</label></div>
-          <canvas id="image-canvas" hidden aria-label="图片框选与检测结果画布"></canvas>
+          <canvas id="image-canvas" hidden tabindex="0" aria-label="图片框选与检测结果画布，选中标注后按 Del 删除"></canvas>
           <div id="image-loading" class="image-loading" hidden>正在载入图片…</div>
           <span id="canvas-mode" class="canvas-mode" hidden>正样例 · 拖动框选</span>
         </div>
         <div class="canvas-footer"><span id="image-name">尚未选择图片</span><span id="pointer-position">坐标原点：左上角</span></div>
         <div id="selection-readout" class="selection-readout" aria-live="polite">框选后显示原图坐标 [x1, y1, x2, y2]</div>
+        <div id="annotation-editor" class="annotation-editor" hidden role="group" aria-label="编辑选中标注">
+          <strong id="selected-example-label"></strong>
+          <button id="selection-positive" aria-pressed="false">设为正例</button>
+          <button id="selection-negative" aria-pressed="false">设为负例</button>
+          <button id="selection-delete">删除 · Del</button>
+          <button id="selection-clear">完成编辑</button>
+          <small>拖动框内移动，拖动控制点调整大小</small>
+        </div>
+        <button id="annotation-save-status" class="save-status" disabled aria-live="polite">标注自动保存到历史</button>
         <div class="detail-heading"><h3 id="detail-title">使用提示</h3><button id="export-image" class="text-button" disabled>下载标注图片 ↗</button></div>
         <div id="detection-list" class="detection-list"><div class="tips"><span><b>＋</b> 正样例：想要寻找的类别</span><span><b>−</b> 负样例：需要排除的相似物体</span><p>选框尽量贴合目标，减少背景。不同角度、尺度的正样例有助于模型理解类别。</p></div></div>
         <details id="raw-details" hidden><summary>查看模型原始输出</summary><pre id="raw-output"></pre></details>
       </section>
 
       <aside class="panel search-panel">
-        <div class="panel-heading"><h2><span class="step">02</span> 待检索图片</h2><span id="target-count" class="count">0 / 50</span></div>
+        <div class="panel-heading"><h2><span class="step">02</span> 待检索图片</h2><span id="target-count" class="count">0 张</span></div>
         <label class="upload-zone compact" id="target-drop"><input id="target-upload" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple><span class="upload-symbol">＋</span><strong>添加待检索图片</strong><small>支持多图批量检索</small></label>
+        <button id="target-history" class="history-button">从当前场景选择待检索图片</button>
         <div id="target-list" class="target-list"><div class="quiet-empty">待检索队列为空</div></div>
-        <div class="search-settings"><label class="field-label" for="instruction">补充检索要求 <span>可选</span></label><textarea id="instruction" rows="3" maxlength="2000" placeholder="例如：只检索佩戴在头部的安全帽，排除手持的安全帽。"></textarea><div class="threshold-heading"><label class="field-label" for="threshold">最低匹配评分</label><output id="threshold-value" for="threshold">0.25</output></div><input id="threshold" type="range" min="0" max="1" step="0.05" value="0.25"><p class="field-hint">评分由模型自评，仅用于筛选，不代表经过校准的概率。</p></div>
-        <div class="search-actions"><button id="search-button" class="primary-button" disabled>开始跨图检索 <span>↗</span></button><button id="cancel-button" class="cancel-button" hidden>停止检索</button><div class="progress-track" id="progress-track" hidden><div id="progress-bar"></div></div><p id="progress-text" role="status" aria-live="polite">至少添加 1 个正样例和 1 张待检索图片</p><button id="export-json" class="secondary-button" disabled>↓ 导出坐标 JSON</button></div>
+        <div class="search-settings"><label class="field-label" for="instruction">补充检索要求 <span>可选</span></label><textarea id="instruction" rows="3" maxlength="2000" placeholder="例如：只检索佩戴在头部的安全帽，排除手持的安全帽。"></textarea><div class="instruction-actions"><button id="instruction-save" class="text-button">保存当前要求</button><button id="instruction-history" class="text-button">使用历史要求</button></div><div class="threshold-heading"><label class="field-label" for="threshold">最低匹配评分</label><output id="threshold-value" for="threshold">0.25</output></div><input id="threshold" type="range" min="0" max="1" step="0.05" value="0.25"><p class="field-hint">评分由模型自评，仅用于筛选，不代表经过校准的概率。</p></div>
+        <div class="search-actions"><div class="thinking-setting"><label class="thinking-toggle" for="deep-thinking"><span>深度思考</span><input id="deep-thinking" type="checkbox" role="switch"></label><p class="field-hint">开启后增加模型思考时间；关闭可更快返回。两种模式均保留逐区检索与负例复核。</p></div><button id="search-button" class="primary-button" disabled>开始跨图检索 <span>↗</span></button><button id="cancel-button" class="cancel-button" hidden>停止检索</button><div class="progress-track" id="progress-track" hidden><div id="progress-bar"></div></div><p id="progress-text" role="status" aria-live="polite">至少添加 1 个正样例和 1 张待检索图片</p><button id="export-json" class="secondary-button" disabled>↓ 导出坐标 JSON</button></div>
       </aside>
     </div>
     <footer class="page-footer"><span>坐标基于方向校正后的原图 · 左上角为 (0, 0)</span><span>生成式视觉模型可能漏检或误检，请复核结果</span></footer>
   </main>
   <div id="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="model-settings-dialog" aria-labelledby="model-settings-title">
+    <div class="history-heading"><h2 id="model-settings-title">模型连接设置</h2><button id="model-settings-close" type="button" aria-label="关闭模型设置">×</button></div>
+    <p class="field-hint">保存后在工作台共享，刷新和重启后保留。新的检索使用新配置。</p>
+    <form id="model-settings-form" class="model-settings-form">
+      <label class="field-label" for="connection-history">历史连接</label>
+      <select id="connection-history"><option value="">手动配置 / 当前连接</option></select>
+      <p class="field-hint">保存时自动记录 URL、Key 和模型。选择历史后可直接测试或保存应用，Key 无需重新输入。</p>
+      <label class="field-label" for="connection-url">接口 URL</label>
+      <input id="connection-url" type="url" maxlength="2048" required placeholder="http://服务器地址:端口/v1" autocomplete="off">
+      <p class="field-hint">填写 API 根地址，通常以 /v1 结尾；不要填写完整的 /chat/completions 地址。</p>
+      <label class="field-label" for="connection-key">API Key <span>无鉴权时可留空</span></label>
+      <input id="connection-key" type="password" maxlength="4096" autocomplete="new-password" placeholder="填写 API Key">
+      <label class="key-clear"><input id="connection-clear-key" type="checkbox"> 清除已保存的 API Key</label>
+      <p id="connection-key-status" class="field-hint"></p>
+      <div class="connection-model-heading"><label class="field-label" for="connection-model">模型名称</label><button id="connection-fetch-models" type="button" class="text-button">获取模型列表 / 测试连接</button></div>
+      <select id="connection-model-list" aria-label="选择接口返回的模型" hidden></select>
+      <input id="connection-model" type="text" maxlength="200" required placeholder="从列表选择，或直接填写模型名称" autocomplete="off">
+      <p class="field-hint">请选择支持图片输入的视觉模型，例如 DashScope 的 qwen3-vl-plus；qwen-plus 不能用于图片检索。列表读取失败时仍可手动填写模型名并保存。</p>
+      <label class="field-label" for="connection-temperature">温度（Temperature）</label>
+      <input id="connection-temperature" type="number" min="0" max="2" step="any" value="0" required aria-describedby="connection-temperature-hint">
+      <p id="connection-temperature-hint" class="field-hint">范围 0～2，默认 0。图片检索建议 0～0.2；较高值增加随机性。随连接历史保存，定位与负例复核使用同一值；具体模型支持范围以服务为准。</p>
+      <p id="model-settings-message" class="field-hint" role="status" aria-live="polite"></p>
+      <button id="model-settings-save" type="submit" class="primary-button">保存并应用</button>
+    </form>
+  </dialog>
+  <dialog id="scene-dialog" aria-labelledby="scene-title">
+    <div class="history-heading"><h2 id="scene-title">场景目录</h2><button id="scene-close" aria-label="关闭场景目录">×</button></div>
+    <p class="field-hint">选择目录后，上传与历史选择均属于该场景。切换会清空当前工作区和检索结果，已保存图片与标注保留，可重新选择使用。</p>
+    <form id="scene-create" class="scene-create"><label for="scene-new-name">新建场景</label><input id="scene-new-name" maxlength="80" required placeholder="例如：车间 A、室外设备"><button id="scene-create-button" type="submit">新建目录</button></form>
+    <div id="scene-list" class="scene-list" aria-label="选择场景目录"></div>
+    <p id="scene-message" class="field-hint" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <div class="history-heading"><h2 id="history-title">历史图片</h2><button id="history-close" aria-label="关闭历史图片">×</button></div>
+    <p id="history-note" class="field-hint"></p>
+    <button id="history-select-all" type="button" class="text-button" hidden>全选当前图片</button>
+    <div id="history-list" class="history-list"></div>
+    <div class="history-actions"><span id="history-count" role="status"></span><button id="history-add" class="primary-button">添加选中图片</button></div>
+  </dialog>
 </body>
 </html>
